@@ -6,3 +6,11 @@ xgboost==3.4.1
 plotly==6.3.0
 joblib==1.5.2
 reportlab
+streamlit
+pandas
+numpy
+joblib
+scikit-learn
+fpdf2
+matplotlib
+plotly

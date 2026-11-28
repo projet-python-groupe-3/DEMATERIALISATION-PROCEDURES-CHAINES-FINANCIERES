@@ -7,5 +7,25 @@ Application Streamlit qui prédit le temps de traitement et le risque de retard 
 - Application en ligne : _lien à compléter_
 - Lancer en local : `pip install -r requirements.txt` puis `streamlit run app.py`
 
+## Contenu du dépôt
+
+| Élément | Rôle |
+|---|---|
+| `app.py` | Application Streamlit (6 onglets : prédiction, mode batch, tableau de bord, évaluation, ROI, data mining) |
+| `models/` | Modèles entraînés : `classification.pkl` (XGBoost, retard) et `regression.pkl` (Gradient Boosting, délai) |
+| `data/dossiers.csv` | 100 000 dossiers simulés |
+| `assets/` | Logo et graphiques SHAP / LIME affichés dans l'application |
+| `notebook_projet.ipynb` | Analyse, fouille de données et entraînement des modèles |
+| `requirements.txt` | Bibliothèques, aux versions utilisées pour entraîner les modèles |
+
+## Déploiement (Streamlit Community Cloud)
+
+- Fichier principal : `app.py`, branche `main`, Python 3.12.
+- Le mode administrateur lit son mot de passe dans les secrets Streamlit (Advanced settings → Secrets) :
+
+```toml
+ADMIN_PASSWORD = "votre-mot-de-passe"
+```
+
 ## Équipe
-AKWAKO NGOUPA NATACHA · ASSOUMOU ULRICH TEDDY · MEKAM KAMWA OCEANNE M. · MENYENG BELINGA YVES LANDRY · MOUDON DANIEL · OUBEL LANDRA PHANUELA G. · TCHUENE GHEMKAM LEONEL
+AKWAKO NGOUPA NATACHA · ASSOUMOU ULRICH TEDDY · MEKAM KAMWA OCEANNE M. · MENYENG BELINGA YVES LANDRY · MOUDON DANIEL · OUBEL LEANDRA PHANUELA G. · TCHUENE GHEMKAM LEONEL

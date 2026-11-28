@@ -52,7 +52,7 @@ COLS_BATCH = ["type_depense", "service_emetteur", "niveau_urgence", "numerise",
               "montant_fcfa", "nb_pieces_jointes", "anciennete_service"]
 
 NOMS = ["AKWAKO NGOUPA NATACHA", "ASSOUMOU ULRICH TEDDY", "MEKAM KAMWA OCEANNE M.",
-        "MENYENG BELINGA YVES LANDRY", "MOUDON DANIEL", "OUBEL LANDRA PHANUELA G.",
+        "MENYENG BELINGA YVES LANDRY", "MOUDON DANIEL", "OUBEL LEANDRA PHANUELA G.",
         "TCHUENE GHEMKAM LEONEL"]
 
 

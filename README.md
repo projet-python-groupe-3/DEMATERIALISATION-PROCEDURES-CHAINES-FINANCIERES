@@ -4,7 +4,9 @@ UE 10 : Programmation Python — 4IFA — 2026-2027 — Enseignant : Dr SIGNE FR
 
 Application Streamlit qui prédit le temps de traitement et le risque de retard d'un dossier de dépense (données simulées).
 
-- Application en ligne : _lien à compléter_
+- Application en ligne : https://enspy-decaissements.streamlit.app
+  (déployée sur Streamlit Community Cloud depuis la copie `ghemkamleonel/DEMATERIALISATION-PROCEDURES-CHAINES-FINANCIERES` ;
+  après une modification de ce dépôt, cliquer sur « Sync fork » dans la copie pour mettre l'application à jour)
 - Lancer en local : `pip install -r requirements.txt` puis `streamlit run app.py`
 
 ## Contenu du dépôt

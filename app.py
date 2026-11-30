@@ -100,6 +100,24 @@ def recommandation(proba: float) -> tuple[str, str]:
     return "ok", "DOSSIER SANS RISQUE MAJEUR : un traitement normal est attendu."
 
 
+# Affichage de la probabilité : on n'annonce jamais une certitude totale.
+# Le modèle est bien calibré (voir onglet Évaluation) ; au-delà de 95 % ou en deçà de 5 %,
+# on affiche « > 95 % » ou « < 5 % » plutôt que 100 % ou 0 %.
+BORNE_BASSE, BORNE_HAUTE = 0.05, 0.95
+
+
+def texte_proba(p: float) -> str:
+    if p >= BORNE_HAUTE:
+        return "> 95 %"
+    if p <= BORNE_BASSE:
+        return "< 5 %"
+    return f"{p * 100:.1f} %"
+
+
+def niveau_risque(p: float) -> str:
+    return {"critique": "Risque élevé", "attention": "Risque modéré", "ok": "Risque faible"}[recommandation(p)[0]]
+
+
 def calcul_roi(df: pd.DataFrame, volume: int):
     g = df.groupby("numerise")[["temps_traitement_jours", "cout_fcfa"]].mean()
     gain_jours = g.loc[0, "temps_traitement_jours"] - g.loc[1, "temps_traitement_jours"]
@@ -107,9 +125,23 @@ def calcul_roi(df: pd.DataFrame, volume: int):
     return volume * gain_jours, volume * gain_cout
 
 
+def tableau_fiabilite(proba: np.ndarray, y: np.ndarray) -> pd.DataFrame:
+    """Compare, par tranche, la probabilité annoncée et la part de dossiers réellement en retard."""
+    tranches = [0, 0.05, 0.20, 0.40, 0.60, 0.80, 0.95, 1.0001]
+    libelles = ["0 à 5 %", "5 à 20 %", "20 à 40 %", "40 à 60 %", "60 à 80 %", "80 à 95 %", "95 à 100 %"]
+    t = pd.DataFrame({"p": proba, "y": np.asarray(y)})
+    t["tranche"] = pd.cut(t["p"], tranches, labels=libelles, right=False)
+    f = t.groupby("tranche", observed=False).agg(dossiers=("y", "size"), annonce=("p", "mean"), reel=("y", "mean"))
+    f = f[f["dossiers"] > 0].reset_index()
+    f["annonce"] = (f["annonce"] * 100).round(1)
+    f["reel"] = (f["reel"] * 100).round(1)
+    return f.rename(columns={"tranche": "Probabilité annoncée", "dossiers": "Dossiers de test",
+                             "annonce": "Moyenne annoncée (%)", "reel": "Réellement en retard (%)"})
+
+
 def calculer_performances_core(reg, clf, df: pd.DataFrame) -> dict:
-    from sklearn.metrics import (accuracy_score, confusion_matrix, mean_absolute_error,
-                                 r2_score, roc_auc_score, roc_curve)
+    from sklearn.metrics import (accuracy_score, brier_score_loss, confusion_matrix,
+                                 mean_absolute_error, r2_score, roc_auc_score, roc_curve)
     from sklearn.model_selection import train_test_split
 
     X = df[FEATURES]
@@ -124,6 +156,7 @@ def calculer_performances_core(reg, clf, df: pd.DataFrame) -> dict:
         "cm": confusion_matrix(yt, pred), "fpr": fpr, "tpr": tpr,
         "auc": roc_auc_score(yt, proba), "acc": accuracy_score(yt, pred),
         "r2": r2_score(yr, pr), "mae": mean_absolute_error(yr, pr),
+        "fiabilite": tableau_fiabilite(proba, yt), "brier": brier_score_loss(yt, proba),
     }
 
 
@@ -168,7 +201,7 @@ def rapport_pdf(res: dict) -> bytes | None:
     y -= 0.8 * cm
     c.drawString(2.4 * cm, y, f"Temps de traitement prévu : {res['jours']:.1f} jours")
     y -= 0.7 * cm
-    c.drawString(2.4 * cm, y, f"Probabilité de retard : {res['proba'] * 100:.1f} %")
+    c.drawString(2.4 * cm, y, f"Probabilité de retard : {texte_proba(res['proba'])} ({niveau_risque(res['proba'])})")
     y -= 1.3 * cm
     c.setFont("Helvetica-Bold", 12)
     c.drawString(2 * cm, y, "Recommandation")
@@ -228,8 +261,14 @@ def jauge_temps(valeur: float):
 
 
 def jauge_proba(p: float):
+    if p >= BORNE_HAUTE:
+        valeur, nombre = 95, {"prefix": "> ", "suffix": " %", "valueformat": ".0f"}
+    elif p <= BORNE_BASSE:
+        valeur, nombre = 5, {"prefix": "< ", "suffix": " %", "valueformat": ".0f"}
+    else:
+        valeur, nombre = p * 100, {"suffix": " %", "valueformat": ".1f"}
     fig = go.Figure(go.Indicator(
-        mode="gauge+number", value=p * 100, number={"suffix": " %", "valueformat": ".1f"},
+        mode="gauge+number", value=valeur, number=nombre,
         title={"text": "Probabilité de retard"},
         gauge={"axis": {"range": [0, 100]}, "bar": {"color": "#DC2626"},
                "steps": [{"range": [0, 40], "color": "#D1FAE5"},
@@ -332,6 +371,10 @@ def onglet_prediction(reg, clf, lancer: bool, saisie: dict):
     c1, c2 = st.columns(2)
     c1.plotly_chart(jauge_temps(res["jours"]))
     c2.plotly_chart(jauge_proba(res["proba"]))
+    c2.markdown(f"<p style='text-align:center; font-size:1.1rem; font-weight:700; margin-top:-10px'>"
+                f"{niveau_risque(res['proba'])}</p>", unsafe_allow_html=True)
+    st.caption("La probabilité est affichée entre 5 % et 95 % : au-delà, le modèle est très sûr de lui, "
+               "mais aucune prévision n'est certaine (les dossiers d'apprentissage sont simulés).")
 
     st.divider()
     st.subheader("Simulateur 'What-If' (Et si on numérise ce dossier ?)")
@@ -346,7 +389,7 @@ def onglet_prediction(reg, clf, lancer: bool, saisie: dict):
         j2, p2 = res["whatif"]
         m1, m2 = st.columns(2)
         m1.metric("Temps de traitement si numérisé", f"{j2:.1f} jours", f"{j2 - res['jours']:.1f} jours", delta_color="inverse")
-        m2.metric("Probabilité de retard si numérisé", f"{p2 * 100:.1f} %", f"{(p2 - res['proba']) * 100:.1f} points", delta_color="inverse")
+        m2.metric("Probabilité de retard si numérisé", texte_proba(p2), f"{(p2 - res['proba']) * 100:.1f} points", delta_color="inverse")
 
     st.divider()
     st.subheader("Recommandations et plan d'action")
@@ -385,9 +428,9 @@ def onglet_batch(reg, clf, admin: bool):
         X = ajouter_variables_derivees(d)
         sortie = d.copy()
         sortie["delai_prevu_jours"] = np.clip(reg.predict(X), 0, None).round(1)
-        sortie["proba_retard_pct"] = (clf.predict_proba(X)[:, 1] * 100).round(1)
-        sortie["statut"] = np.where(sortie["proba_retard_pct"] >= 60, "Critique",
-                            np.where(sortie["proba_retard_pct"] >= 40, "Vigilance", "Normal"))
+        proba = clf.predict_proba(X)[:, 1]
+        sortie["probabilite_retard"] = [texte_proba(p) for p in proba]
+        sortie["statut"] = np.where(proba >= 0.6, "Critique", np.where(proba >= 0.4, "Vigilance", "Normal"))
         st.success(f"{len(sortie)} dossiers analysés.")
         st.dataframe(sortie)
         st.download_button("Télécharger les résultats (CSV)", sortie.to_csv(index=False).encode("utf-8-sig"),
@@ -449,6 +492,12 @@ def onglet_evaluation(clf):
         roc.add_trace(go.Scatter(x=[0, 1], y=[0, 1], mode="lines", line=dict(dash="dash"), name="Hasard"))
         roc.update_layout(xaxis_title="Taux de faux positifs", yaxis_title="Taux de vrais positifs")
         b.plotly_chart(roc)
+
+        st.markdown("**Fiabilité des probabilités**")
+        st.caption("Pour chaque tranche de probabilité annoncée par le modèle, part des dossiers de test réellement "
+                   "en retard. Des valeurs proches signifient que les probabilités sont fiables : le modèle n'est "
+                   f"ni trop optimiste ni trop pessimiste (score de Brier : {p['brier']:.3f}, 0 = parfait).")
+        st.dataframe(p["fiabilite"], hide_index=True)
     except Exception as e:
         st.warning(f"Performances non disponibles : {e}")
 
